@@ -1,6 +1,10 @@
 # ── Деплой готовых образов GHCR на сервер без clone репозитория ─────────
-#   cp docker-compose.deploy.yml docker-compose.yml && docker compose up -d
-# (файл самодостаточен: переопределять ничего не нужно)
+# На сервер кладутся ровно два файла:
+#   docker-compose.deploy.yml  →  docker-compose.yml
+#   .env.deploy.example        →  .env   (заполнить и chmod 600)
+#
+#   docker compose pull
+#   docker compose up -d
 #
 # Для приватных пакетов предварительно: docker login ghcr.io
 
