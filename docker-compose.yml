@@ -1,4 +1,25 @@
-# ── Общие настройки запуска (dev: docker compose -f docker-compose.yml -f docker-compose.dev.yml up)
+# ── Основной стек: БД + бэкенд + фронт(nginx) ───────────────────────────
+#
+# По умолчанию используются ГОТОВЫЕ образы из GitHub Container Registry,
+# собранные workflow .github/workflows/docker.yml. Локальная сборка не нужна:
+#
+#   cp .env.example .env     # заполнить POSTGRES_PASSWORD и JWT_KEY
+#   docker compose pull
+#   docker compose up -d
+#
+# Если пакеты в ghcr.io приватные — сначала авторизуйтесь токеном с правом
+# read:packages (подойдёт PAT, а не пароль GitHub):
+#
+#   echo "$GHCR_TOKEN" | docker login ghcr.io -u <gh-username> --password-stdin
+#
+# Что разворачивать:
+#   IMAGE_TAG=latest      — последняя main
+#   IMAGE_TAG=sha-abc1234 — конкретная сборка
+#   IMAGE_TAG=v1.2.3      — релиз по git-тегу
+#
+# Локальная сборка из исходников — отдельная надстройка:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+
 name: taskmanager
 
 services:
@@ -21,10 +42,7 @@ services:
     restart: unless-stopped
 
   backend:
-    build:
-      context: .
-      dockerfile: TaskManager/Dockerfile
-    image: taskmanager-api:local
+    image: ghcr.io/${GHCR_OWNER:-kirillfty}/taskmanager-api:${IMAGE_TAG:-latest}
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       # Прокси (nginx) стоит перед нами — нужно для схемы/host в редиректах
@@ -52,12 +70,12 @@ services:
     restart: unless-stopped
 
   frontend:
-    build:
-      context: .
-      dockerfile: front/Dockerfile
-    image: taskmanager-front:local
+    image: ghcr.io/${GHCR_OWNER:-kirillfty}/taskmanager-front:${IMAGE_TAG:-latest}
     environment:
       BACKEND_UPSTREAM: http://backend:8080
+      # Пусто — фронт ходит на относительный /api/ через nginx.
+      # Задайте абсолютный URL, если API вынесен на другой домен.
+      API_URL: ${API_URL:-}
     ports:
       - "${FRONT_PORT:-8080}:80"
     depends_on:

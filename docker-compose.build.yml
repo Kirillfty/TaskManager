@@ -1,0 +1,19 @@
+# ── Локальная сборка из исходников (вместо образов GHCR) ────────────────
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+#
+# Переопределяет image на локальный тег, чтобы собранные образы не конфликтовали
+# с вытянутыми из ghcr.io. Основной файл по умолчанию берёт именно GHCR.
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: TaskManager/Dockerfile
+    image: taskmanager-api:local
+
+  frontend:
+    build:
+      context: .
+      dockerfile: front/Dockerfile
+    image: taskmanager-front:local

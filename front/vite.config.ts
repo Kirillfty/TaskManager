@@ -15,4 +15,19 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  server: {
+    host: '0.0.0.0',
+    port: 5173,
+    strictPort: true,
+    // Куда проксировать API при локальной разработке:
+    //  - запуск через `npm run dev` на хосте → https://localhost:7172 (бэкенд IIS Express);
+    //  - запуск в контейнере → http://backend:8080 (переопределяется VITE_API_TARGET).
+    proxy: {
+      '/api': {
+        target: process.env.VITE_API_TARGET ?? 'https://localhost:7172',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
 })
