@@ -3,9 +3,9 @@
 #   https://task.vlados.tech      → фронт (Vue SPA, раздаёт nginx)
 #   https://task-api.vlados.tech  → API (ASP.NET Core) напрямую
 #
-# Traefik сам выдаёт Let's Encrypt-сертификаты через certresolver letsencrypt.
-# Требуется, чтобы у Traefik был настроен этот resolver и сеть traefik-public
-# (или задайте TRAEFIK_NETWORK / TRAEFIK_ENTRYPOINT / TRAEFIK_CERTRESOLVER в env).
+# Traefik сам выдаёт Let's Encrypt-сертификаты через certresolver (по умолчанию `le`).
+# Дефолты соответствуют Traefik на сервере: сеть `proxy`, entrypoint `websecure`.
+# Переопределяются через TRAEFIK_NETWORK / TRAEFIK_ENTRYPOINT / TRAEFIK_CERTRESOLVER.
 #
 # Порты наружу НЕ публикуются: всё через Traefik. БД во внутренней сети.
 
@@ -14,7 +14,7 @@ name: taskmanager
 networks:
   traefik-public:
     external: true
-    name: ${TRAEFIK_NETWORK:-traefik-public}
+    name: ${TRAEFIK_NETWORK:-proxy}
   internal:
     driver: bridge
     internal: true          # БД недоступна извне
@@ -30,9 +30,6 @@ services:
       POSTGRES_PASSWORD: "qzIxQKu22LFmj2avz22avGMytVXPtsZh"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Выполняется только при ПУСТОМ volume — создаёт роль/БД с нужным паролем.
-      # Для уже существующей БД см. README (ALTER USER).
-      - ./init-db.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
     networks: [internal]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U taskmanager -d taskmanager"]
@@ -51,7 +48,7 @@ services:
       # Значения захардкожены: env стека может содержать старые POSTGRES_USER
       # (например kirillfty из локального connection string) — backend и db
       # всегда используют одну и ту же роль и пароль.
-      ConnectionStrings__Default: "Host=db;Port=5432;Database=taskmanager;Username=taskmanager;Password=qzIxQKu22LFmj2avz22avGMytVXPtsZh"
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=taskmanager;Username=taskmanager;Password=qzIxQKu22LFmj2avz22avGMytVXPtsZh;"
       AuthOptions__ISSUER: ${JWT_ISSUER:-web_api}
       AuthOptions__AUDIENCE: ${JWT_AUDIENCE:-web_service}
       AuthOptions__KEY: ${JWT_KEY:?JWT_KEY не задан}
@@ -68,13 +65,13 @@ services:
       internal:
     labels:
       traefik.enable: "true"
-      traefik.docker.network: ${TRAEFIK_NETWORK:-traefik-public}
+      traefik.docker.network: ${TRAEFIK_NETWORK:-proxy}
 
       # ── API: https://task-api.vlados.tech ─────────────────────────────
       traefik.http.routers.tm-api.rule: Host(`${API_DOMAIN:-task-api.vlados.tech}`)
       traefik.http.routers.tm-api.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
       traefik.http.routers.tm-api.tls: "true"
-      traefik.http.routers.tm-api.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.tm-api.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-le}
       traefik.http.routers.tm-api.service: tm-api-svc
       traefik.http.services.tm-api-svc.loadbalancer.server.port: "8080"
 
@@ -104,13 +101,13 @@ services:
       internal:
     labels:
       traefik.enable: "true"
-      traefik.docker.network: ${TRAEFIK_NETWORK:-traefik-public}
+      traefik.docker.network: ${TRAEFIK_NETWORK:-proxy}
 
       # ── Фронт: https://task.vlados.tech ───────────────────────────────
       traefik.http.routers.tm-front.rule: Host(`${FRONT_DOMAIN:-task.vlados.tech}`)
       traefik.http.routers.tm-front.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
       traefik.http.routers.tm-front.tls: "true"
-      traefik.http.routers.tm-front.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.tm-front.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-le}
       traefik.http.routers.tm-front.service: tm-front-svc
       traefik.http.services.tm-front-svc.loadbalancer.server.port: "80"
     depends_on:
