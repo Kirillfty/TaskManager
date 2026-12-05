@@ -1,0 +1,113 @@
+# ── Деплой за Traefik: фронт и API на поддоменах vlados.tech ────────────
+#
+#   https://task.vlados.tech      → фронт (Vue SPA, раздаёт nginx)
+#   https://task-api.vlados.tech  → API (ASP.NET Core) напрямую
+#
+# Traefik сам выдаёт Let's Encrypt-сертификаты через certresolver letsencrypt.
+# Требуется, чтобы у Traefik был настроен этот resolver и сеть traefik-public
+# (или задайте TRAEFIK_NETWORK / TRAEFIK_ENTRYPOINT / TRAEFIK_CERTRESOLVER в env).
+#
+# Порты наружу НЕ публикуются: всё через Traefik. БД во внутренней сети.
+
+name: taskmanager
+
+networks:
+  traefik-public:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik-public}
+  internal:
+    driver: bridge
+    internal: true          # БД недоступна извне
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-taskmanager}
+      POSTGRES_USER: ${POSTGRES_USER:-taskmanager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD не задан}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    image: ghcr.io/${GHCR_OWNER:-kirillfty}/taskmanager-api:${IMAGE_TAG:-latest}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"   # X-Forwarded-Proto от Traefik
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-taskmanager};Username=${POSTGRES_USER:-taskmanager};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD не задан}"
+      AuthOptions__ISSUER: ${JWT_ISSUER:-web_api}
+      AuthOptions__AUDIENCE: ${JWT_AUDIENCE:-web_service}
+      AuthOptions__KEY: ${JWT_KEY:?JWT_KEY не задан}
+      AllowedHosts: ${ALLOWED_HOSTS:-*}
+      MIGRATE_ON_STARTUP: "true"
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
+      # Фронт на task.*, API на task-api.* -> запросы cross-origin.
+      # Обязательно задайте CORS_ORIGINS=https://task.vlados.tech в env стека:
+      # .NET отвечает на preflight OPTIONS по своему списку, Traefik его не проксирует.
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${FRONT_DOMAIN:-task.vlados.tech}}
+      ENABLE_HTTPS_REDIRECT: "false"                 # HTTPS терминирует Traefik
+    networks:
+      traefik-public:
+      internal:
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${TRAEFIK_NETWORK:-traefik-public}
+
+      # ── API: https://task-api.vlados.tech ─────────────────────────────
+      traefik.http.routers.tm-api.rule: Host(`${API_DOMAIN:-task-api.vlados.tech}`)
+      traefik.http.routers.tm-api.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.tm-api.tls: "true"
+      traefik.http.routers.tm-api.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.tm-api.service: tm-api-svc
+      traefik.http.services.tm-api-svc.loadbalancer.server.port: "8080"
+
+      # ── Доп. CORS-заголовки для простых ответов ───────────────────────
+      # Preflight OPTIONS middleware Headers не обрабатывает — он уходит в .NET,
+      # где работает CORS_ORIGINS (см. env выше). Здесь дублируются заголовки
+      # для обычных ответов; при совпадающем origin браузер видит одинаковое значение.
+      traefik.http.routers.tm-api.middlewares: tm-api-headers@docker
+      traefik.http.middlewares.tm-api-headers.headers.accesscontrolalloworiginlist: https://${FRONT_DOMAIN:-task.vlados.tech}
+      traefik.http.middlewares.tm-api-headers.headers.accesscontrolallowmethods: GET,POST,PUT,DELETE,PATCH,OPTIONS
+      traefik.http.middlewares.tm-api-headers.headers.accesscontrolallowheaders: Authorization,Content-Type,Accept,Origin
+      traefik.http.middlewares.tm-api-headers.headers.accesscontrolallowcredentials: "true"
+      traefik.http.middlewares.tm-api-headers.headers.accesscontrolmaxage: "3600"
+      traefik.http.middlewares.tm-api-headers.headers.addvaryheader: "true"
+
+  frontend:
+    image: ghcr.io/${GHCR_OWNER:-kirillfty}/taskmanager-front:${IMAGE_TAG:-latest}
+    environment:
+      BACKEND_UPSTREAM: http://backend:8080
+      # Пусто: браузер ходит на task.vlados.tech/api, nginx проксирует на backend.
+      # Если задать https://task-api.vlados.tech, фронт будет обращаться к API напрямую
+      # с другого origin — это не нужно, оставляем относительные пути.
+      API_URL: ${API_URL:-}
+      NGINX_SERVER_NAME: ${FRONT_DOMAIN:-task.vlados.tech}
+    networks:
+      traefik-public:
+      internal:
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${TRAEFIK_NETWORK:-traefik-public}
+
+      # ── Фронт: https://task.vlados.tech ───────────────────────────────
+      traefik.http.routers.tm-front.rule: Host(`${FRONT_DOMAIN:-task.vlados.tech}`)
+      traefik.http.routers.tm-front.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.tm-front.tls: "true"
+      traefik.http.routers.tm-front.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.tm-front.service: tm-front-svc
+      traefik.http.services.tm-front-svc.loadbalancer.server.port: "80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  pgdata:
