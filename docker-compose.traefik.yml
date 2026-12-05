@@ -30,7 +30,8 @@ services:
       POSTGRES_PASSWORD: "qzIxQKu22LFmj2avz22avGMytVXPtsZh"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Гарантирует роль/пароль/БД при каждом старте, даже если volume старый
+      # Выполняется только при ПУСТОМ volume — создаёт роль/БД с нужным паролем.
+      # Для уже существующей БД см. README (ALTER USER).
       - ./init-db.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
     networks: [internal]
     healthcheck:
