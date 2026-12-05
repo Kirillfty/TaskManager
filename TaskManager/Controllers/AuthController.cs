@@ -30,12 +30,16 @@ namespace TaskManager.Controllers
         [HttpPost("login")]
         public ActionResult<TokenPair> Login([FromBody] LoginRequest loginRequest)
         {
+            if (string.IsNullOrWhiteSpace(loginRequest.Login) || string.IsNullOrEmpty(loginRequest.Password))
+                return BadRequest("Login and password are required");
+
             var user = _userRepository.GetByLogin(loginRequest.Login);
 
             if (user == null)
                 return Unauthorized("Username is incorrect");
 
-            if (user.Password != loginRequest.Password)
+            // В БД лежит BCrypt-хеш — проверяем через Verify, а не сравнением строк.
+            if (!BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.Password))
                 return Unauthorized("Password is incorrect");
 
             string refreshToken = Guid.NewGuid().ToString();
@@ -59,17 +63,24 @@ namespace TaskManager.Controllers
         [HttpPost("register")]
         public ActionResult<TokenPair> Register([FromBody] RegisterRequest registerRequest)
         {
-            var createdUser = _userRepository.GetByLogin(registerRequest.Login);
+            if (string.IsNullOrWhiteSpace(registerRequest.Login) || registerRequest.Login.Trim().Length < 3)
+                return BadRequest("Login must be at least 3 characters");
+            if (string.IsNullOrEmpty(registerRequest.Password) || registerRequest.Password.Length < 6)
+                return BadRequest("Password must be at least 6 characters");
+
+            string login = registerRequest.Login.Trim();
+
+            var createdUser = _userRepository.GetByLogin(login);
             if (createdUser is not null)
             {
                 return BadRequest("user already exist");
             }
             User newUser = new()
             {
-
-                Login = registerRequest.Login,
-                Password = registerRequest.Password,
-                Role = "user"
+                Login = login,
+                // Храним только хеш: открытый пароль в БД не попадает
+                Password = BCrypt.Net.BCrypt.HashPassword(registerRequest.Password),
+                Role = UserRole.User
             };
 
             int? newUserData = _userRepository.CreateUser(newUser);

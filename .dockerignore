@@ -1,25 +1,42 @@
-﻿**/.dockerignore
-**/.env
-**/.git
-**/.gitignore
-**/.project
-**/.settings
-**/.toolstarget
-**/.vs
-**/.vscode
-**/.idea
-**/*.*proj.user
-**/*.dbmdl
-**/*.jfm
-**/azds.yaml
-**/bin
-**/charts
-**/docker-compose*
-**/Dockerfile*
-**/node_modules
-**/npm-debug.log
-**/obj
+# ── Git / IDE / OS ──────────────────────────────────────────────────────
+.git
+.gitattributes
+.gitignore
+.idea
+.vs
+.vscode
+.DS_Store
+**/.DS_Store
+
+# ── Секреты (не должны попадать в образ) ────────────────────────────────
+.env
+.env.*
+!/.env.example
+**/appsettings.Development.json
+**/*.user
 **/secrets.dev.yaml
 **/values.dev.yaml
+
+# ── Артефакты сборки .NET ───────────────────────────────────────────────
+**/bin
+**/obj
+**/out
+**/publish
+
+# ── Фронтенд ────────────────────────────────────────────────────────────
+front/node_modules
+front/dist
+front/.vite
+front/npm-debug.log*
+front.zip
+node_modules
+npm-debug.log*
+
+# ── Docker ──────────────────────────────────────────────────────────────
+**/Dockerfile*
+**/docker-compose*
+**/.dockerignore
+
+# ── Прочее ──────────────────────────────────────────────────────────────
 LICENSE
 README.md

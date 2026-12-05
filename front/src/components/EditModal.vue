@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import {btn} from './functions'
-import axios from 'axios'
+import { api } from '../api'
 const props = defineProps({
   show: Boolean,
   id: Number,
@@ -15,16 +15,11 @@ const updateTask = ref({
   status: '',
 })
 async function Edit() {
-    const accessToken = localStorage.getItem('accessToken');
-  await axios.put('https://localhost:7172/api/Task/',{
+  await api.put('/api/Task/',{
     id: props.id,
     title: updateTask.value.title,
     description: updateTask.value.description,
     status: updateTask.value.status
-  },{
-    headers:{
-        Authorization:`Bearer ${accessToken}`
-    }
   })
 }
 defineEmits(['close'])

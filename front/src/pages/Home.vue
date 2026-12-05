@@ -94,7 +94,7 @@
 </template>
 
 <script setup lang="ts">
-import axios from 'axios'
+import { api } from '../api'
 import { computed, onMounted, ref } from 'vue'
 import EditModal from '../components/EditModal.vue'
 import AddModal from '../components/AddModal.vue'
@@ -138,16 +138,13 @@ function openEdit(item: Task) {
 }
 
 async function Check() {
-  const accessToken = localStorage.getItem('accessToken')
-  if (!accessToken) {
+  if (!localStorage.getItem('accessToken')) {
     router.push('/auth')
     return
   }
 
   try {
-    const res = await axios.get('https://localhost:7172/api/Auth/check', {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    })
+    const res = await api.get('/api/Auth/check')
     userId.value = res.data
   } catch (error) {
     console.error(error)
@@ -157,10 +154,7 @@ async function Check() {
 
 async function deleteTask(id: number) {
   try {
-    const accessToken = localStorage.getItem('accessToken')
-    await axios.delete(`https://localhost:7172/api/Task/${id}`, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    })
+    await api.delete(`/api/Task/${id}`)
     await fetchData()
   } catch (error) {
     console.error(error)
@@ -170,7 +164,7 @@ async function deleteTask(id: number) {
 async function fetchData() {
   loading.value = true
   try {
-    const response = await axios.get(`https://localhost:7172/by-user${userId.value}`)
+    const response = await api.get(`/api/Task/by-user/${userId.value}`)
     data.value = Array.isArray(response.data) ? response.data : []
   } catch (error) {
     console.error(error)

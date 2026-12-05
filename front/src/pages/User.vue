@@ -85,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import axios from 'axios'
+import { api, clearTokens, isAxiosError } from '../api'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -108,28 +108,21 @@ const initials = computed(() => {
 async function loadProfile() {
   loading.value = true
   errorMessage.value = ''
-  const accessToken = localStorage.getItem('accessToken')
-
-  if (!accessToken) {
+  if (!localStorage.getItem('accessToken')) {
     router.replace('/auth')
     return
   }
 
   try {
-    const checkResponse = await axios.get('https://localhost:7172/api/Auth/check', {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    })
+    const checkResponse = await api.get('/api/Auth/check')
     userId.value = checkResponse.data
 
-    const userResponse = await axios.get(`https://localhost:7172/api/User/${userId.value}`, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    })
+    const userResponse = await api.get(`/api/User/${userId.value}`)
     userData.value = userResponse.data
   } catch (error) {
     console.error('Profile loading failed:', error)
-    if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
-      localStorage.removeItem('accessToken')
-      localStorage.removeItem('refreshToken')
+    if (isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+      clearTokens()
       router.replace('/auth')
       return
     }

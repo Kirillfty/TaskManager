@@ -18,7 +18,7 @@ namespace TaskManager.Repository
             {
                 _context.SaveChanges();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return null;
             }
@@ -66,7 +66,7 @@ namespace TaskManager.Repository
             {
                 _context.SaveChanges();
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 return false;
             }

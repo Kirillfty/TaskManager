@@ -1,0 +1,49 @@
+# ── Дев-надстройка ──────────────────────────────────────────────────────
+# Запуск:   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Поведение:
+#   * backend собирается в Debug и поднимается в Development → Swagger,
+#     автоприменение миграций, hot-reload исходников через bind-mount;
+#   * frontend заменяется на Vite dev-сервер с HMR, /api проксируется на backend.
+# Prod-запуск этой надстройки не требует: docker compose up --build
+
+services:
+  backend:
+    build:
+      target: build           # оставляем SDK-слой с dotnet CLI
+      args:
+        BUILD_CONFIGURATION: Debug
+    image: taskmanager-api:dev
+    command: ["dotnet", "watch", "--non-interactive", "run", "--project", "TaskManager/TaskManager.csproj", "--urls", "http://+:8080"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      # В dev БД локальная: миграции применяются самим приложением
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-taskmanager};Username=${POSTGRES_USER:-taskmanager};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD не задан}"
+    working_dir: /src
+    volumes:
+      - ./TaskManager:/src/TaskManager:delegated
+      - nuget:/root/.nuget/packages
+    user: root                 # dotnet watch пишет в obj/ — нужен доступ
+    healthcheck:
+      disable: true
+    ports:
+      - "${BACKEND_PORT:-5143}:8080"
+
+  frontend:
+    image: taskmanager-front:dev
+    build:
+      context: .
+      dockerfile: front/Dockerfile.dev
+    environment:
+      VITE_API_TARGET: http://backend:8080
+    volumes:
+      - ./front/src:/app/src:delegated
+      - ./front/index.html:/app/index.html
+      - ./front/vite.config.ts:/app/vite.config.ts
+    healthcheck:
+      disable: true
+    ports:
+      - "${FRONT_PORT:-5173}:5173"
+
+volumes:
+  nuget:

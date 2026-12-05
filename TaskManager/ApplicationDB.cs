@@ -18,6 +18,17 @@ namespace TaskManager
             
             modelBuilder.Entity<TaskItem>().HasKey(t => t.Id);
 
+            modelBuilder.Entity<TaskItem>()
+                .HasOne(t => t.user)
+                .WithMany(u => u.Tasks)
+                .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Логин уникален — иначе GetByLogin может вернуть не того пользователя
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.Login)
+                .IsUnique();
+
             base.OnModelCreating(modelBuilder);
         }
     }

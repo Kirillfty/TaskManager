@@ -1,18 +1,13 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import axios from 'axios'
+import { api } from '../api'
 import {btn} from './functions.ts'
 function AddTask(){
-  const accessToken = localStorage.getItem('accessToken');
-  axios.post('https://localhost:7172/api/Task',{
+  api.post('/api/Task',{
     title:taskData.value.title,
     description:taskData.value.description,
     status:taskData.value.status
-  },{
-    headers:{
-      Authorization: `Bearer ${accessToken}`
-    }
   })
 }
 const props = defineProps({

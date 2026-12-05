@@ -8,8 +8,13 @@ namespace TaskManager.Entities
     {
         [Key]
         public int Id { get; set; }
-        public string Login { get; set; }
-        public string Password { get; set; }
+
+        [Required, MaxLength(64)]
+        public string Login { get; set; } = string.Empty;
+
+        /// <summary>BCrypt-хеш пароля, никогда не хранит открытый текст.</summary>
+        [Required, MaxLength(255)]
+        public string Password { get; set; } = string.Empty;
         public string Role { get; set; } = "user";
         public string? RefreshToken { get; set; }
         

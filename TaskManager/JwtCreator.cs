@@ -22,6 +22,7 @@ namespace TaskManager
                 audience: _authOptions.Audience,
                 claims: claims,
                 expires: DateTime.UtcNow.AddMinutes(60),
+                notBefore: DateTime.UtcNow,
                 signingCredentials: new SigningCredentials(_authOptions.GetSymmetricKey, SecurityAlgorithms.HmacSha256)
                 );
 

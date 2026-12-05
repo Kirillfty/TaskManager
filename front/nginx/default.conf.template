@@ -1,0 +1,80 @@
+# SPA + реверс-прокси к бэкенду.
+# Файл — шаблон: nginx/20-envsubst-on-templates.sh подставляет $BACKEND_UPSTREAM
+# (по умолчанию http://backend:8080 из docker-compose).
+
+upstream taskmanager_api {
+    server backend:8080;
+    keepalive 16;
+}
+
+server {
+    listen       80;
+    server_name  _;
+
+    root  /usr/share/nginx/html;
+    index index.html;
+
+    # Раздача статики
+    location /assets/ {
+        expires 7d;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # Health-проверка самого nginx (не проксируется)
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    # API → ASP.NET Core
+    location /api/ {
+        proxy_pass         http://taskmanager_api;
+        proxy_http_version 1.1;
+
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   X-Forwarded-Host  $host;
+
+        proxy_connect_timeout 10s;
+        proxy_read_timeout    60s;
+        proxy_send_timeout    60s;
+
+        # Размер тела — задачи текстовые, 2 МБ с запасом
+        client_max_body_size 2m;
+    }
+
+    # Публичные маршруты бэкенда без /api (см. TaskController: [HttpGet("/by-user{userId:int}")])
+    location /by-user {
+        proxy_pass http://taskmanager_api;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Swagger (по умолчанию отключён в Production — оставлено на случай ENABLE_SWAGGER=true)
+    location /swagger/ {
+        proxy_pass http://taskmanager_api;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    }
+
+    # SPA-роутер: всё остальное → index.html
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # index.html не кешируем, чтобы деплой подхватывался сразу
+    location = /index.html {
+        add_header Cache-Control "no-store";
+    }
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+}

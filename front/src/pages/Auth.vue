@@ -1,7 +1,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import axios from 'axios'
+import { api, saveTokenPair } from '../api'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
@@ -24,21 +24,15 @@ async function Register() {
   loading.value = true
 
   try {
-    const response = await axios.post(
-      'https://localhost:7172/api/Auth/register',
+    const response = await api.post(
+      '/api/Auth/register',
       {
         login: login.value,
         password: password.value
       }
     )
 
-    localStorage.setItem(
-      'token',
-      JSON.stringify({
-        accessToken: response.data.accessToken,
-        refreshToken: response.data.refreshToken
-      })
-    )
+    saveTokenPair(response.data)
 
     await router.push('/')
   } catch (err:any) {
@@ -54,8 +48,8 @@ async function Login() {
   loading.value = true
 
   try {
-    const response = await axios.post(
-      'https://localhost:7172/api/Auth/login',
+    const response = await api.post(
+      '/api/Auth/login',
       {
         login: login.value,
         password: password.value
